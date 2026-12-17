@@ -492,6 +492,23 @@ describe("MSICreator compile() signing", () => {
     );
   });
 
+  test("signs the msi with SHA-256 only when hashes is empty", async () => {
+    const msiCreator = new MSICreator({
+      ...defaultOptions,
+      windowsSign: {
+        signWithParams: "/a",
+        hashes: [],
+      },
+    });
+
+    await msiCreator.create();
+    await msiCreator.compile();
+
+    expect(sign).toHaveBeenCalledWith(
+      expect.objectContaining({ hashes: ["sha256"] }),
+    );
+  });
+
   test("signs the msi with the hashes set in windowsSign", async () => {
     const msiCreator = new MSICreator({
       ...defaultOptions,
