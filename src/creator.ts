@@ -14,6 +14,7 @@ import {
   FileFolderTree,
   Registry,
   StringMap,
+  WindowsSignHash,
   WindowsSignOptions,
 } from "./interfaces";
 import { addFilesToTree, arrayToTree } from "./utils/array-to-tree";
@@ -25,6 +26,11 @@ import {
   getWindowsCompliantVersion,
 } from "./utils/version-util";
 import { getDirectoryStructure } from "./utils/walker";
+
+// MSIs can't hold more than one signature, so @electron/windows-sign's default
+// (SHA-1, then an appended SHA-256) fails with "Multiple signature support is
+// not implemented for this filetype".
+const DEFAULT_MSI_HASHES = ["sha256" as WindowsSignHash];
 
 const getTemplate = (name: string, trimTrailingNewLine: boolean = false) => {
   const content = fs.readFileSync(
@@ -517,8 +523,13 @@ export class MSICreator {
    */
   private async signMSI(msiFile: string) {
     if (this.windowsSign) {
+      const hashes = this.windowsSign.hashes?.length
+        ? this.windowsSign.hashes
+        : DEFAULT_MSI_HASHES;
+
       return sign({
         ...this.windowsSign,
+        hashes,
         files: [msiFile],
       });
     } else {
