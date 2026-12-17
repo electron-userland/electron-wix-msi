@@ -24,7 +24,7 @@
     "prettier": "npx prettier --write \"**/*.ts\""
   },
   "dependencies": {
-    "@electron/windows-sign": "^1.1.2",
+    "@electron/windows-sign": "^1.2.0",
     "debug": "^4.3.4",
     "fs-extra": "^10.1.0",
     "klaw": "^4.1.0",

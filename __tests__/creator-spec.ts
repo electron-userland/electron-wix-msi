@@ -10,6 +10,7 @@ jest.mock("../src/utils/rc-edit", () => ({
 }));
 
 import { MSICreator, UIOptions } from "../src/creator";
+import { WindowsSignHash } from "../src/interfaces";
 import { createStubExe } from "../src/utils/rc-edit";
 import { getMockFileSystem, numberOfFiles, root } from "./mocks/mock-fs";
 import { MockSpawn } from "./mocks/mock-spawn";
@@ -450,6 +451,89 @@ test("MSICreator compile() throws if signing throws", async () => {
 
   await msiCreator.create();
   await expect(msiCreator.compile()).rejects.toEqual(expectedError);
+});
+
+describe("MSICreator compile() signing", () => {
+  beforeEach(() => (sign as jest.Mock).mockReset());
+
+  test("signs the msi with SHA-256 only by default", async () => {
+    const msiCreator = new MSICreator({
+      ...defaultOptions,
+      windowsSign: {
+        certificateFile: "C:\\cert.pfx",
+        certificatePassword: "password",
+      },
+    });
+
+    await msiCreator.create();
+    const { msiFile } = await msiCreator.compile();
+
+    expect(sign).toHaveBeenCalledTimes(1);
+    expect(sign).toHaveBeenCalledWith({
+      certificateFile: "C:\\cert.pfx",
+      certificatePassword: "password",
+      hashes: ["sha256"],
+      files: [msiFile],
+    });
+  });
+
+  test("signs the msi with SHA-256 only when using deprecated signing options", async () => {
+    const msiCreator = new MSICreator({
+      ...defaultOptions,
+      certificateFile: "C:\\cert.pfx",
+      certificatePassword: "password",
+    });
+
+    await msiCreator.create();
+    const { msiFile } = await msiCreator.compile();
+
+    expect(sign).toHaveBeenCalledWith(
+      expect.objectContaining({ hashes: ["sha256"], files: [msiFile] }),
+    );
+  });
+
+  test("signs the msi with SHA-256 only when hashes is empty", async () => {
+    const msiCreator = new MSICreator({
+      ...defaultOptions,
+      windowsSign: {
+        signWithParams: "/a",
+        hashes: [],
+      },
+    });
+
+    await msiCreator.create();
+    await msiCreator.compile();
+
+    expect(sign).toHaveBeenCalledWith(
+      expect.objectContaining({ hashes: ["sha256"] }),
+    );
+  });
+
+  test("signs the msi with the hashes set in windowsSign", async () => {
+    const msiCreator = new MSICreator({
+      ...defaultOptions,
+      windowsSign: {
+        signWithParams: "/a",
+        hashes: ["sha1" as WindowsSignHash],
+      },
+    });
+
+    await msiCreator.create();
+    await msiCreator.compile();
+
+    expect(sign).toHaveBeenCalledWith(
+      expect.objectContaining({ hashes: ["sha1"] }),
+    );
+  });
+
+  test("does not sign the msi without signing options", async () => {
+    const msiCreator = new MSICreator({ ...defaultOptions });
+
+    await msiCreator.create();
+    await msiCreator.compile();
+
+    expect(sign).not.toHaveBeenCalled();
+  });
 });
 
 test("MSICreator create() creates x86 version by default", async () => {
